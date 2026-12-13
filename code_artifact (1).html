@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رفيق المذاكرة — متابعة المواد والمقارنة اليومية</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- AUTH SCREEN (Shown when no active session is saved on this device) -->
+  <section id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-slate-50 to-amber-50">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-8 space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-md">
+          <i data-lucide="book-open-check" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900">رفيق المذاكرة</h1>
+        <p class="text-xs sm:text-sm text-slate-500">سجّل دخولك مرة واحدة على جهازك، وهتفضل داخل علطول لمتابعة موادك وإنجازك</p>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="authTabLogin" type="button" class="py-2 rounded-lg text-sm font-bold bg-white text-indigo-700 shadow-sm transition-all">تسجيل الدخول</button>
+        <button id="authTabSignup" type="button" class="py-2 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 transition-all">إنشاء حساب جديد</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني</label>
+          <input id="loginEmail" type="email" required placeholder="name@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <p id="loginError" class="text-xs text-rose-600 font-bold hidden"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition-colors">
+          دخول للموقع
+        </button>
+      </form>
+
+      <!-- Signup Form (Clean: only Name, Email, Password) -->
+      <form id="signupForm" class="space-y-3.5 hidden">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسمك</label>
+          <input id="signupName" type="text" required placeholder="مثال: محمد" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني</label>
+          <input id="signupEmail" type="email" required placeholder="name@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
+          <input id="signupPassword" type="password" required minlength="4" placeholder="4 أحرف على الأقل" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <p id="signupError" class="text-xs text-rose-600 font-bold hidden"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition-colors">
+          إنشاء الحساب والدخول
+        </button>
+      </form>
+
+      <div class="text-center pt-1">
+        <p class="text-[11px] text-slate-400">بياناتك محفوظة تلقائيًا على هذا الجهاز للدخول المباشر في كل مرة</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- POST-LOGIN MODE CHOICE SCREEN (Shown once per account) -->
+  <section id="modeChoiceScreen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-slate-50 to-amber-50">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 max-w-lg w-full p-6 sm:p-8 space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto">
+          <i data-lucide="users" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">أهلاً بك، <span id="modeWelcomeName"></span>!</h2>
+        <p class="text-xs sm:text-sm text-slate-500">تحب تذاكر في غرفة مشتركة مع أصحابك ولا تتابع مذاكرتك لوحدك؟</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button id="chooseRoomCardBtn" type="button" class="p-5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 hover:border-indigo-500 text-right space-y-2 transition-all">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="users" class="w-5 h-5"></i>
+          </div>
+          <div class="font-extrabold text-slate-900 text-base">غرفة مع أصحابي</div>
+          <p class="text-xs text-slate-600">تعمل غرفة جديدة أو تنضم لغرفة وتقارنوا إنجازكم (شخصين أو أكثر)</p>
+        </button>
+
+        <button id="chooseSoloCardBtn" type="button" class="p-5 rounded-2xl border-2 border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-400 text-right space-y-2 transition-all">
+          <div class="w-10 h-10 rounded-xl bg-slate-800 text-white flex items-center justify-center">
+            <i data-lucide="user" class="w-5 h-5"></i>
+          </div>
+          <div class="font-extrabold text-slate-900 text-base">أبقى لوحدي</div>
+          <p class="text-xs text-slate-600">تتابع موادك وسجلك اليومي لوحدك (وتقدر تعمل غرفة في أي وقت)</p>
+        </button>
+      </div>
+
+      <!-- Room Sub-options (Create or Join) -->
+      <div id="modeRoomOptions" class="hidden bg-indigo-50/60 border border-indigo-200 rounded-2xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm font-extrabold text-indigo-950">اختار طريقة دخول الغرفة:</span>
+          <button id="modeCreateRoomBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">
+            + إنشاء غرفة جديدة
+          </button>
+        </div>
+
+        <div id="modeCreatedBox" class="hidden bg-white rounded-xl p-3 border border-indigo-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] text-slate-500 font-bold">كود غرفتك (ابعته لأصحابك):</div>
+            <div id="modeCreatedCode" class="font-mono text-base font-extrabold text-indigo-700"></div>
+          </div>
+          <button id="modeEnterCreatedBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">دخول الغرفة</button>
+        </div>
+
+        <div class="relative flex items-center">
+          <div class="flex-grow border-t border-indigo-200"></div>
+          <span class="shrink mx-3 text-[11px] text-indigo-500 font-bold">أو انضم لغرفة بكود</span>
+          <div class="flex-grow border-t border-indigo-200"></div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="modeJoinCodeInput" type="text" placeholder="اكتب كود الغرفة (مثال: STUDY-1234)" class="flex-1 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-mono uppercase" />
+          <button id="modeJoinRoomBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">انضمام</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL (Shown after login / auto-login) -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- Brand -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+              <i data-lucide="book-open-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">رفيق المذاكرة</h1>
+              <p class="text-xs text-slate-500">تقرير المواد + السجل اليومي + ملف المقارنة</p>
+            </div>
+          </div>
+
+          <!-- Members Switcher & Actions -->
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <!-- Dynamic Room Members Switcher -->
+            <div id="friendSwitcherBox" class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+              <select id="memberSwitcherSelect" class="bg-white text-slate-800 text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg border border-slate-200 focus:outline-none"></select>
+              <button id="openAddMemberModalBtn" type="button" title="إضافة شريك جديد للغرفة" class="p-1.5 text-indigo-600 hover:bg-white rounded-lg transition-colors">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Room / Cloud Sync Status -->
+            <button id="openCloudSetupFromHeaderBtn" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
+              <span id="cloudDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span id="roomBadgeText">الغرفة / أونلاين</span>
+            </button>
+
+            <!-- Share / Sync -->
+            <button id="openSyncModalBtn" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors">
+              <i data-lucide="share-2" class="w-4 h-4 text-indigo-600"></i>
+              <span class="hidden sm:inline">مشاركة / مزامنة</span>
+              <span class="sm:hidden">مشاركة</span>
+            </button>
+
+            <!-- Log Today CTA -->
+            <button id="openLogModalBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-1.5 transition-colors">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>سجّل مذاكرة اليوم</span>
+            </button>
+
+            <!-- Logout -->
+            <button id="logoutBtn" type="button" title="تسجيل الخروج" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 transition-colors">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-2 mt-3 overflow-x-auto pb-1">
+          <button id="tabDashboard" type="button" data-tab="dashboard" class="nav-tab tab-active px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap flex items-center gap-2 transition-all">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+            <span>التقرير العام والمقارنة</span>
+          </button>
+          <button id="tabSubjects" type="button" data-tab="subjects" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-2 transition-all">
+            <i data-lucide="list-todo" class="w-4 h-4"></i>
+            <span>المواد واللي محتاج أخلصه</span>
+          </button>
+          <button id="tabDailyLog" type="button" data-tab="daily" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-2 transition-all">
+            <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+            <span>السجل اليومي (المذاكرة والحل)</span>
+          </button>
+          <button id="tabComparisonFile" type="button" data-tab="comparison" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-2 transition-all">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>ملف المقارنة الشامل</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <!-- Active User Context Strip -->
+      <div id="activeUserBanner" class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div id="activeUserAvatar" class="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-700 font-extrabold text-lg flex items-center justify-center">أ</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm text-slate-500">أنت الآن بتستعرض حساب:</span>
+              <span id="activeUserNameText" class="font-extrabold text-slate-900 text-base"></span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">أي مهمة هتعلم عليها أو جلسة هتسجلها هتتحفظ لحسابك تلقائيًا</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+          <button id="soloCreateRoomBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>إنشاء / دخول غرفة مع أصحابي</span>
+          </button>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <span class="text-slate-500">إنجاز النهاردة:</span>
+            <span id="todayQuickStats" class="font-bold text-indigo-700 mr-1">0 جلسات</span>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <span class="text-slate-500">المتبقي عليك:</span>
+            <span id="remainingQuickStats" class="font-bold text-rose-600 mr-1">0 دروس</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 1: DASHBOARD & REPORT -->
+      <section id="viewDashboard" class="space-y-6">
+        <div id="emptyDashboardHint" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <h3 class="text-base font-extrabold text-indigo-950">أهلاً بك! صفحتك لسه سادة وجاهزة تبدأ</h3>
+            <p class="text-xs sm:text-sm text-indigo-800">ابدأ بإضافة أول مادة والدروس اللي محتاج تخلصها، وبعدها سجّل إنجازك اليومي.</p>
+          </div>
+          <button id="onboardingAddSubBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">
+            + أضف أول مادة
+          </button>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500">نسبة إنجاز المنهج</span>
+              <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="target" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <div id="kpiCompletionPct" class="text-2xl font-extrabold text-slate-900">0%</div>
+            <div id="kpiCompletionSub" class="text-xs text-slate-500 mt-1">0 من 0 درس</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500">اللي محتاج يخلص</span>
+              <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="hourglass" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <div id="kpiRemainingCount" class="text-2xl font-extrabold text-rose-600">0</div>
+            <div class="text-xs text-slate-500 mt-1">مهمة / درس متبقي</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500">إجمالي اللي اتحل</span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="check-square" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <div id="kpiSolvedTotal" class="text-2xl font-extrabold text-emerald-600">0</div>
+            <div class="text-xs text-slate-500 mt-1">مسألة / سؤال محلول</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-500">وقت المذاكرة المسجل</span>
+              <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </span>
+            </div>
+            <div id="kpiStudyHours" class="text-2xl font-extrabold text-slate-900">0 س</div>
+            <div id="kpiStudySub" class="text-xs text-slate-500 mt-1">عبر 0 جلسة مذاكرة</div>
+          </div>
+        </div>
+
+        <!-- Room Members Comparison Card (Supports 2, 3, or more members!) -->
+        <div id="duoComparisonCard" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i>
+                <span>مقارنة الإنجاز بين أعضاء الغرفة</span>
+              </h2>
+              <p class="text-xs text-slate-500">كل شخص بيدخل الغرفة بيظهر باسمه وإنجازه تلقائيًا (ممكن تكونوا شخصين أو أكثر)</p>
+            </div>
+            <span id="duoWinnerBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">ابدأوا المذاكرة!</span>
+          </div>
+          <div id="membersComparisonGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="mb-3">
+              <h3 class="text-sm font-extrabold text-slate-900">تقرير المواد (المخلص vs المتبقي)</h3>
+              <p class="text-xs text-slate-500">تفصيل كل مادة للحساب الحالي</p>
+            </div>
+            <div class="relative h-72">
+              <canvas id="subjectsChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="mb-3">
+              <h3 class="text-sm font-extrabold text-slate-900">نشاط الحل اليومي (آخر 7 أيام)</h3>
+              <p class="text-xs text-slate-500">مقارنة عدد المسائل/الأسئلة المحلولة يوميًا</p>
+            </div>
+            <div class="relative h-72">
+              <canvas id="activityChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subject Summary Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">تقرير المواد التفصيلي</h3>
+              <p class="text-xs text-slate-500">ملخص ما تم إنجازه وما يحتاج إلى إنهاء في كل مادة</p>
+            </div>
+            <button id="goToSubjectsBtn" type="button" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+              <span>إدارة المواد والدروس</span>
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-bold">المادة</th>
+                  <th class="px-4 py-3 font-bold">نسبة الإنجاز</th>
+                  <th class="px-4 py-3 font-bold">المخلص</th>
+                  <th class="px-4 py-3 font-bold">المتبقي (محتاج يخلص)</th>
+                  <th class="px-4 py-3 font-bold">اللي اتحل</th>
+                  <th class="px-4 py-3 font-bold">ساعات المذاكرة</th>
+                </tr>
+              </thead>
+              <tbody id="subjectReportTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: SUBJECTS & TO-FINISH BACKLOG -->
+      <section id="viewSubjects" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">المواد واللي محتاج أخلصه</h2>
+            <p class="text-xs text-slate-500">أضف موادك وقسمها لدروس أو مهام، وعلم على اللي يخلص أول بأول</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="subjectsFilterSelect" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-700">
+              <option value="all">كل المهام (مخلص ومتبقي)</option>
+              <option value="pending">اللي محتاج يخلص فقط</option>
+              <option value="done">المخلص فقط</option>
+            </select>
+            <button id="openAddSubjectBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="folder-plus" class="w-4 h-4"></i>
+              <span>مادة جديدة</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="subjectsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+      </section>
+
+      <!-- VIEW 3: DAILY LOG -->
+      <section id="viewDailyLog" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="logFilterUser" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700">
+              <option value="all">كل أعضاء الغرفة</option>
+            </select>
+            <select id="logFilterSubject" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700">
+              <option value="all">كل المواد</option>
+            </select>
+            <input id="logSearchInput" type="text" placeholder="ابحث في اللي اتذاكر أو اتحل..." class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-800 w-52 sm:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button id="openLogModalFromTabBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>تسجيل إنجاز جديد</span>
+          </button>
+        </div>
+
+        <div id="dailyLogContainer" class="space-y-4"></div>
+      </section>
+
+      <!-- VIEW 4: COMPREHENSIVE COMPARISON FILE -->
+      <section id="viewComparisonFile" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5 text-indigo-600"></i>
+              <span>ملف المقارنة الشامل (كل اللي خلصناه وحليناه)</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">عرض وتحميل ملف مقارنة مفصل بكل درس خلّصه كل شخص في الغرفة وكل تمرين اتحل</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="downloadHtmlReportBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>تحميل ملف المقارنة (HTML)</span>
+            </button>
+            <button id="downloadCsvReportBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="table" class="w-4 h-4"></i>
+              <span>تحميل جدول (CSV / Excel)</span>
+            </button>
+            <button id="copyFullCompBtn" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>نسخ الملخص</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="comparisonFileContent" class="space-y-6"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: Add Member to Room -->
+  <div id="addMemberModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">إضافة شريك جديد للغرفة</h3>
+        <button type="button" data-close-modal="addMemberModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">أي صديق بيدخل الغرفة بحسابه اسمه بيظهر تلقائيًا، وتقدر كمان تضيف اسم شريك يدويًا هنا.</p>
+      <form id="addMemberForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسم الصديق *</label>
+          <input id="newMemberNameInput" type="text" required placeholder="مثال: سارة، عمر..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="addMemberModal" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">إضافة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Log Daily Study & Solved -->
+  <div id="logModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto custom-scrollbar">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="pen-line" class="w-5 h-5 text-indigo-600"></i>
+          <span>تسجيل مذاكرة وحل اليوم</span>
+        </h3>
+        <button type="button" data-close-modal="logModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="logForm" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">مين اللي خلّص؟</label>
+            <select id="logUserSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التاريخ</label>
+            <input id="logDateInput" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">المادة</label>
+          <select id="logSubjectSelect" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white"></select>
+        </div>
+
+        <div id="logTaskLinkWrap">
+          <label class="block text-xs font-bold text-slate-700 mb-1">ربط بمهمة من "اللي محتاج أخلصه" (اختياري — هتتعلم كمخلّصة تلقائيًا)</label>
+          <select id="logTaskSelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="">— بدون ربط بمهمة محددة —</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">خلصنا مذاكرة إيه النهاردة؟ *</label>
+          <input id="logStudiedInput" type="text" required placeholder="مثال: خلصنا درس التكامل بالتعويض + مراجعة القوانين" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">إيه اللي اتحل؟ *</label>
+            <input id="logSolvedDescInput" type="text" required placeholder="مثال: حل تمارين المعاصر ص 45-50" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">عدد الأسئلة المحلولة</label>
+            <input id="logSolvedCountInput" type="number" min="0" value="15" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">مدة المذاكرة (بالدقائق)</label>
+            <input id="logMinutesInput" type="number" min="5" step="5" value="60" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظة سريعة (اختياري)</label>
+            <input id="logNoteInput" type="text" placeholder="مثال: محتاج مراجعة تاني بكرة" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="logModal" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">حفظ في السجل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Subject -->
+  <div id="subjectModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-slate-900">إضافة مادة جديدة</h3>
+        <button type="button" data-close-modal="subjectModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="subjectForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">اسم المادة *</label>
+          <input id="newSubjectName" type="text" required placeholder="مثال: فيزياء، تفاضل وتكامل، برمجة..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">لون المادة</label>
+          <div class="flex items-center gap-2" id="colorPickerRow">
+            <button type="button" data-color="#4f46e5" class="color-opt w-8 h-8 rounded-full bg-indigo-600 ring-2 ring-offset-2 ring-indigo-600"></button>
+            <button type="button" data-color="#059669" class="color-opt w-8 h-8 rounded-full bg-emerald-600"></button>
+            <button type="button" data-color="#d97706" class="color-opt w-8 h-8 rounded-full bg-amber-600"></button>
+            <button type="button" data-color="#e11d48" class="color-opt w-8 h-8 rounded-full bg-rose-600"></button>
+            <button type="button" data-color="#0284c7" class="color-opt w-8 h-8 rounded-full bg-sky-600"></button>
+            <button type="button" data-color="#7c3aed" class="color-opt w-8 h-8 rounded-full bg-violet-600"></button>
+          </div>
+          <input type="hidden" id="newSubjectColor" value="#4f46e5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الدروس / المهام اللي محتاج تخلصها (سطر لكل درس)</label>
+          <textarea id="newSubjectTopics" rows="4" placeholder="الباب الأول: الحركة&#10;الباب الثاني: القوة&#10;حل 3 امتحانات شاملة" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="subjectModal" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">إضافة المادة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Share & Sync -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto custom-scrollbar">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="share-2" class="w-5 h-5 text-indigo-600"></i>
+          <span>مشاركة التقرير والمزامنة مع أصحابك</span>
+        </h3>
+        <button type="button" data-close-modal="syncModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-5">
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-extrabold text-emerald-900">ملخص إنجاز النهاردة للواتساب</span>
+            <button id="copyWaReportBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>نسخ التقرير</span>
+            </button>
+          </div>
+          <textarea id="waReportPreview" rows="5" readonly class="w-full p-2.5 rounded-xl bg-white border border-emerald-200 text-xs text-slate-700 leading-relaxed"></textarea>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div>
+            <h4 class="text-sm font-extrabold text-slate-900">نقل البيانات لجهاز تاني (كود المزامنة)</h4>
+            <p class="text-xs text-slate-500 mt-0.5">انسخ الكود وابعته لأصحابك، أو الصق كودهم هنا لدمج التحديثات</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="exportSyncBtn" type="button" class="flex-1 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>نسخ كود بياناتي</span>
+            </button>
+            <button id="resetDemoBtn" type="button" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold">
+              مسح البيانات (تصفير)
+            </button>
+          </div>
+          <textarea id="importSyncInput" rows="3" placeholder="الصق كود المزامنة هنا للاستيراد..." class="w-full p-2.5 rounded-xl bg-white border border-slate-300 text-xs font-mono"></textarea>
+          <button id="importSyncBtn" type="button" class="w-full px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+            استيراد وتحديث البيانات
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Cloud Sync (Firebase) & Study Room -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto custom-scrollbar space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i>
+          <span>غرفة المذاكرة المشتركة</span>
+        </h3>
+        <button type="button" data-close-modal="cloudModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h4 class="text-sm font-extrabold text-indigo-950">كود غرفة المذاكرة</h4>
+            <p class="text-xs text-indigo-700">أي شخص بيدخل بنفس الكود بيظهر اسمه تلقائيًا جوه الغرفة</p>
+          </div>
+          <span id="currentRoomCodeDisplay" class="px-3 py-1 rounded-lg bg-white border border-indigo-200 font-mono text-xs font-extrabold text-indigo-700">غير متصل</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="roomCodeInput" type="text" placeholder="مثال: STUDY-2026" class="flex-1 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-mono uppercase" />
+          <button id="joinRoomBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">دخول الغرفة</button>
+          <button id="createRoomBtn" type="button" class="px-3 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 text-xs font-bold">كود جديد</button>
+        </div>
+      </div>
+
+      <details class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+        <summary class="text-xs font-extrabold text-slate-700 cursor-pointer select-none">إعدادات المزامنة السحابية المتقدمة (Firebase — اختياري)</summary>
+        <div class="space-y-3 mt-3">
+          <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1">
+            <li>افتح <span class="font-mono text-indigo-700">console.firebase.google.com</span> وأنشئ مشروع مجاني.</li>
+            <li>فعّل <strong>Firestore Database</strong>.</li>
+            <li>انسخ كود <code>firebaseConfig</code> (بصيغة JSON) والصقه هنا:</li>
+          </ol>
+          <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full p-2.5 rounded-xl bg-white border border-slate-300 text-xs font-mono" dir="ltr"></textarea>
+          <div class="flex items-center gap-2">
+            <button id="saveFirebaseConfigBtn" type="button" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">حفظ وتفعيل الاتصال الأونلاين</button>
+            <button id="clearFirebaseConfigBtn" type="button" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold">فصل</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-5 z-50 hidden bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg">تم الحفظ</span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'study_duo_state_v3';
+    const ACCOUNTS_KEY = 'study_duo_accounts_v2';
+    const SESSION_KEY = 'study_duo_session_v2';
+    const MODE_PREFS_KEY = 'study_duo_mode_prefs_v1';
+    const FB_CONFIG_KEY = 'study_duo_fb_config_v1';
+    const ROOM_KEY = 'study_duo_room_v1';
+    const MEMBER_COLORS = ['#4f46e5', '#f59e0b', '#10b981', '#e11d48', '#0284c7', '#7c3aed'];
+
+    function todayISO(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().split('T')[0];
+    }
+
+    function memberIdFromEmail(email, name) {
+      const base = (email || name || 'user').toLowerCase().replace(/[^a-z0-9]/g, '_');
+      return 'm_' + base;
+    }
+
+    function createBlankState(userName = 'أنا', userEmail = 'me@local') {
+      const mid = memberIdFromEmail(userEmail, userName);
+      return {
+        activeUser: mid,
+        members: [
+          { id: mid, name: userName, email: userEmail, color: MEMBER_COLORS[0] }
+        ],
+        subjects: [],
+        logs: []
+      };
+    }
+
+    function ensureMemberInState(session) {
+      if (!session) return;
+      if (!Array.isArray(state.members)) state.members = [];
+      const mid = memberIdFromEmail(session.email, session.name);
+      const exists = state.members.find(m => m.id === mid || (m.email && m.email.toLowerCase() === session.email.toLowerCase()));
+      if (!exists) {
+        const color = MEMBER_COLORS[state.members.length % MEMBER_COLORS.length];
+        state.members.push({ id: mid, name: session.name, email: session.email, color });
+      } else {
+        exists.name = session.name;
+      }
+      if (!state.activeUser || !state.members.some(m => m.id === state.activeUser)) {
+        state.activeUser = mid;
+      }
+    }
+
+    function loadAccounts() {
+      try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]'); } catch (e) { return []; }
+    }
+
+    function saveAccounts(list) {
+      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+
+    function getSession() {
+      try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
+    }
+
+    function saveSession(sessionObj) {
+      try {
+        if (sessionObj) localStorage.setItem(SESSION_KEY, JSON.stringify(sessionObj));
+        else localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
+    }
+
+    function getModePref(email) {
+      try {
+        const all = JSON.parse(localStorage.getItem(MODE_PREFS_KEY) || '{}');
+        return all[(email || '').toLowerCase()] || null;
+      } catch (e) { return null; }
+    }
+
+    function saveModePref(email, mode, roomCode = '') {
+      try {
+        const all = JSON.parse(localStorage.getItem(MODE_PREFS_KEY) || '{}');
+        all[(email || '').toLowerCase()] = { mode, roomCode };
+        localStorage.setItem(MODE_PREFS_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+
+    function stateKeyFor(email) {
+      return STORAGE_KEY + '_' + (email || 'guest').toLowerCase();
+    }
+
+    function loadState(email, fallbackName = 'أنا') {
+      try {
+        const raw = localStorage.getItem(stateKeyFor(email));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.members) && parsed.subjects && parsed.logs) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return createBlankState(fallbackName, email);
+    }
+
+    let fbApp = null;
+    let fbDb = null;
+    let roomUnsub = null;
+    let isApplyingRemote = false;
+    let currentRoomCode = '';
+    try { currentRoomCode = localStorage.getItem(ROOM_KEY) || ''; } catch (e) {}
+
+    function saveState() {
+      if (!currentSession) return;
+      try { localStorage.setItem(stateKeyFor(currentSession.email), JSON.stringify(state)); } catch (e) {}
+      if (fbDb && currentRoomCode && !isApplyingRemote) {
+        fbDb.collection('study_rooms').doc(currentRoomCode).set({
+          state: state,
+          updatedAt: Date.now()
+        }, { merge: true }).catch(() => {});
+      }
+    }
+
+    let currentSession = getSession();
+    let state = currentSession ? loadState(currentSession.email, currentSession.name) : createBlankState();
+    let currentTab = 'dashboard';
+    let subjectsChartInstance = null;
+    let activityChartInstance = null;
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function getActiveMember() {
+      return state.members.find(m => m.id === state.activeUser) || state.members[0] || { id: 'm_1', name: 'أنا', color: '#4f46e5' };
+    }
+
+    function showMainShell() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('modeChoiceScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      renderAll();
+    }
+
+    function enterApp(session) {
+      currentSession = session;
+      saveSession(session);
+      state = loadState(session.email, session.name);
+      ensureMemberInState(session);
+      saveState();
+
+      const pref = getModePref(session.email);
+      if (!pref) {
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('modeWelcomeName').textContent = session.name;
+        document.getElementById('modeRoomOptions').classList.add('hidden');
+        document.getElementById('modeCreatedBox').classList.add('hidden');
+        document.getElementById('modeChoiceScreen').classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      if (pref.mode === 'room' && pref.roomCode) {
+        currentRoomCode = pref.roomCode;
+        if (fbDb) subscribeToRoom(pref.roomCode);
+      }
+      showMainShell();
+    }
+
+    function logoutApp() {
+      currentSession = null;
+      saveSession(null);
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('modeChoiceScreen').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function computeUserStats(memberId) {
+      let totalTopics = 0;
+      let doneTopics = 0;
+      state.subjects.forEach(sub => {
+        sub.topics.forEach(t => {
+          totalTopics += 1;
+          if (t.doneBy && t.doneBy[memberId]) doneTopics += 1;
+        });
+      });
+      const remainingTopics = totalTopics - doneTopics;
+      const pct = totalTopics > 0 ? Math.round((doneTopics / totalTopics) * 100) : 0;
+
+      const userLogs = state.logs.filter(l => l.userId === memberId);
+      const solvedTotal = userLogs.reduce((acc, l) => acc + (Number(l.solvedCount) || 0), 0);
+      const totalMinutes = userLogs.reduce((acc, l) => acc + (Number(l.minutes) || 0), 0);
+      const todayLogs = userLogs.filter(l => l.date === todayISO(0));
+
+      return {
+        totalTopics,
+        doneTopics,
+        remainingTopics,
+        pct,
+        solvedTotal,
+        totalMinutes,
+        sessionsCount: userLogs.length,
+        todaySessions: todayLogs.length,
+        todaySolved: todayLogs.reduce((acc, l) => acc + (Number(l.solvedCount) || 0), 0)
+      };
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+        }
+      });
+
+      document.getElementById('viewDashboard').classList.toggle('hidden', tab !== 'dashboard');
+      document.getElementById('viewSubjects').classList.toggle('hidden', tab !== 'subjects');
+      document.getElementById('viewDailyLog').classList.toggle('hidden', tab !== 'daily');
+      document.getElementById('viewComparisonFile').classList.toggle('hidden', tab !== 'comparison');
+
+      renderAll();
+    }
+
+    function renderHeaderAndBanner() {
+      const active = getActiveMember();
+      const pref = currentSession ? getModePref(currentSession.email) : null;
+      const isSolo = pref && pref.mode === 'solo';
+
+      // Populate dynamic member switcher
+      const sel = document.getElementById('memberSwitcherSelect');
+      sel.innerHTML = state.members.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+      sel.value = active.id;
+
+      document.getElementById('friendSwitcherBox').classList.toggle('hidden', isSolo);
+      document.getElementById('soloCreateRoomBtn').classList.toggle('hidden', !isSolo);
+
+      const duoCard = document.getElementById('duoComparisonCard');
+      if (duoCard) duoCard.classList.toggle('hidden', isSolo);
+
+      const avatar = document.getElementById('activeUserAvatar');
+      avatar.textContent = active.name.charAt(0);
+      avatar.style.backgroundColor = active.color + '20';
+      avatar.style.color = active.color;
+
+      document.getElementById('activeUserNameText').textContent = active.name;
+
+      const stats = computeUserStats(active.id);
+      document.getElementById('todayQuickStats').textContent = `${stats.todaySessions} جلسة (${stats.todaySolved} سؤال)`;
+      document.getElementById('remainingQuickStats').textContent = `${stats.remainingTopics} مهام/دروس`;
+
+      updateCloudUI(!!fbDb);
+    }
+
+    function renderDashboard() {
+      const active = getActiveMember();
+      const uid = active.id;
+      const stats = computeUserStats(uid);
+
+      document.getElementById('emptyDashboardHint').classList.toggle('hidden', state.subjects.length > 0);
+
+      document.getElementById('kpiCompletionPct').textContent = `${stats.pct}%`;
+      document.getElementById('kpiCompletionSub').textContent = `${stats.doneTopics} من ${stats.totalTopics} درس/مهمة`;
+      document.getElementById('kpiRemainingCount').textContent = stats.remainingTopics;
+      document.getElementById('kpiSolvedTotal').textContent = stats.solvedTotal;
+      const hrs = (stats.totalMinutes / 60).toFixed(1).replace(/\.0$/, '');
+      document.getElementById('kpiStudyHours').textContent = `${hrs} س`;
+      document.getElementById('kpiStudySub').textContent = `عبر ${stats.sessionsCount} جلسة مذاكرة`;
+
+      // Dynamic Members Comparison Grid (2, 3, 4+ members)
+      const grid = document.getElementById('membersComparisonGrid');
+      grid.innerHTML = '';
+      let topMember = null;
+      let topDone = -1;
+
+      state.members.forEach(m => {
+        const ms = computeUserStats(m.id);
+        if (ms.doneTopics > topDone) {
+          topDone = ms.doneTopics;
+          topMember = m;
+        }
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-slate-200 bg-slate-50/60 p-4';
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl text-white font-bold flex items-center justify-center" style="background:${m.color}">${escapeHtml(m.name.charAt(0))}</div>
+              <div>
+                <div class="font-extrabold text-slate-900">${escapeHtml(m.name)}</div>
+                <div class="text-xs text-slate-500">النهاردة: ${ms.todaySessions} جلسة (${ms.todaySolved} سؤال)</div>
+              </div>
+            </div>
+            <div class="text-left">
+              <span class="text-lg font-extrabold" style="color:${m.color}">${ms.pct}%</span>
+              <div class="text-[11px] text-slate-500">من المنهج</div>
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mb-3">
+            <div class="h-full rounded-full transition-all duration-300" style="width: ${ms.pct}%; background:${m.color}"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white rounded-xl p-2 border border-slate-100">
+              <div class="text-xs text-slate-500">مخلّص</div>
+              <div class="font-extrabold text-slate-900 text-sm">${ms.doneTopics}</div>
+            </div>
+            <div class="bg-white rounded-xl p-2 border border-slate-100">
+              <div class="text-xs text-slate-500">متبقي</div>
+              <div class="font-extrabold text-rose-600 text-sm">${ms.remainingTopics}</div>
+            </div>
+            <div class="bg-white rounded-xl p-2 border border-slate-100">
+              <div class="text-xs text-slate-500">اتحل</div>
+              <div class="font-extrabold text-emerald-600 text-sm">${ms.solvedTotal}</div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      const badge = document.getElementById('duoWinnerBadge');
+      if (stats.totalTopics === 0) {
+        badge.textContent = 'في انتظار إضافة المواد';
+      } else if (topMember && topDone > 0) {
+        badge.textContent = `${topMember.name} متقدم بـ ${topDone} درس`;
+      } else {
+        badge.textContent = `${state.members.length} أعضاء في الغرفة`;
+      }
+
+      const tbody = document.getElementById('subjectReportTableBody');
+      tbody.innerHTML = '';
+      if (state.subjects.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-400 text-xs">لم تتم إضافة أي مواد بعد</td></tr>`;
+      } else {
+        state.subjects.forEach(sub => {
+          const total = sub.topics.length;
+          const done = sub.topics.filter(t => t.doneBy && t.doneBy[uid]).length;
+          const left = total - done;
+          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+          const subLogs = state.logs.filter(l => l.userId === uid && l.subjectId === sub.id);
+          const solved = subLogs.reduce((a, b) => a + (Number(b.solvedCount) || 0), 0);
+          const mins = subLogs.reduce((a, b) => a + (Number(b.minutes) || 0), 0);
+          const h = (mins / 60).toFixed(1).replace(/\.0$/, '');
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50/70 transition-colors';
+          tr.innerHTML = `
+            <td class="px-5 py-3.5 font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background:${sub.color}"></span>
+              <span>${escapeHtml(sub.name)}</span>
+            </td>
+            <td class="px-4 py-3.5">
+              <div class="flex items-center gap-2">
+                <div class="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full" style="width:${pct}%; background:${sub.color}"></div>
+                </div>
+                <span class="text-xs font-bold text-slate-700">${pct}%</span>
+              </div>
+            </td>
+            <td class="px-4 py-3.5 font-bold text-emerald-600">${done}</td>
+            <td class="px-4 py-3.5 font-bold text-rose-600">${left}</td>
+            <td class="px-4 py-3.5 font-semibold text-slate-800">${solved} سؤال</td>
+            <td class="px-4 py-3.5 text-slate-600">${h} ساعة</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const uid = getActiveMember().id;
+      const subLabels = state.subjects.length ? state.subjects.map(s => s.name) : ['لا توجد مواد'];
+      const doneData = state.subjects.length ? state.subjects.map(s => s.topics.filter(t => t.doneBy && t.doneBy[uid]).length) : [0];
+      const leftData = state.subjects.length ? state.subjects.map(s => s.topics.filter(t => !(t.doneBy && t.doneBy[uid])).length) : [0];
+
+      const ctx1 = document.getElementById('subjectsChart').getContext('2d');
+      if (subjectsChartInstance) subjectsChartInstance.destroy();
+      subjectsChartInstance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: subLabels,
+          datasets: [
+            { label: 'تم إنهاؤه', data: doneData, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'محتاج يخلص', data: leftData, backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { font: { family: 'Cairo' } } } },
+          scales: {
+            x: { stacked: true, ticks: { font: { family: 'Cairo', size: 11 } } },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+
+      const days = [];
+      const dayLabels = [];
+      for (let i = 6; i >= 0; i--) {
+        const iso = todayISO(-i);
+        days.push(iso);
+        const d = new Date(iso + 'T00:00:00');
+        dayLabels.push(d.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric' }));
+      }
+
+      const datasets = state.members.map(m => ({
+        label: m.name,
+        data: days.map(day => state.logs.filter(l => l.userId === m.id && l.date === day).reduce((a, b) => a + (Number(b.solvedCount) || 0), 0)),
+        borderColor: m.color,
+        backgroundColor: m.color + '20',
+        tension: 0.35,
+        fill: true,
+        pointRadius: 4
+      }));
+
+      const ctx2 = document.getElementById('activityChart').getContext('2d');
+      if (activityChartInstance) activityChartInstance.destroy();
+      activityChartInstance = new Chart(ctx2, {
+        type: 'line',
+        data: { labels: dayLabels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { font: { family: 'Cairo' } } } },
+          scales: {
+            x: { ticks: { font: { family: 'Cairo', size: 11 } } },
+            y: { beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function renderSubjectsView() {
+      const uid = getActiveMember().id;
+      const filterVal = document.getElementById('subjectsFilterSelect').value;
+      const grid = document.getElementById('subjectsGrid');
+      grid.innerHTML = '';
+
+      if (state.subjects.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500">مفيش مواد مضافة لسه. اضغط على "مادة جديدة" للبدء!</div>`;
+        return;
+      }
+
+      state.subjects.forEach(sub => {
+        const total = sub.topics.length;
+        const done = sub.topics.filter(t => t.doneBy && t.doneBy[uid]).length;
+        const left = total - done;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+        const filteredTopics = sub.topics.filter(t => {
+          const isDone = !!(t.doneBy && t.doneBy[uid]);
+          if (filterVal === 'pending') return !isDone;
+          if (filterVal === 'done') return isDone;
+          return true;
+        });
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between gap-4';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${sub.color}"></span>
+                <h3 class="font-extrabold text-slate-900 text-base">${escapeHtml(sub.name)}</h3>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-quick-log="${sub.id}" title="تسجيل مذاكرة للمادة" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold">
+                  + سجل يومي
+                </button>
+                <button type="button" data-del-subject="${sub.id}" title="حذف المادة" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-bold text-slate-600">مخلص ${done} من ${total} <span class="text-rose-600">(متبقي ${left})</span></span>
+              <span class="font-extrabold text-slate-900">${pct}%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-4">
+              <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${sub.color}"></div>
+            </div>
+
+            <div class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+              ${filteredTopics.length === 0 ? `<p class="text-xs text-slate-400 py-2">لا توجد مهام مطابقة للفلتر الحالي</p>` : ''}
+              ${filteredTopics.map(t => {
+                const isDone = !!(t.doneBy && t.doneBy[uid]);
+                const otherDoneNames = state.members
+                  .filter(m => m.id !== uid && t.doneBy && t.doneBy[m.id])
+                  .map(m => m.name);
+                return `
+                  <div class="flex items-center justify-between gap-2 p-2 rounded-xl border ${isDone ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+                    <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+                      <input type="checkbox" data-toggle-topic="${sub.id}|${t.id}" ${isDone ? 'checked' : ''} class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+                      <span class="text-sm ${isDone ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'}">${escapeHtml(t.title)}</span>
+                    </label>
+                    <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
+                      ${otherDoneNames.map(n => `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">${escapeHtml(n)} ✓</span>`).join('')}
+                      <button type="button" data-del-topic="${sub.id}|${t.id}" class="text-slate-400 hover:text-rose-600 p-1">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <form data-add-topic-form="${sub.id}" class="flex items-center gap-2 pt-2 border-t border-slate-100">
+            <input type="text" placeholder="أضف درس أو جزء محتاج يخلص..." required class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">إضافة</button>
+          </form>
+        `;
+        grid.appendChild(card);
+      });
+
+      lucide.createIcons();
+    }
+
+    function renderDailyLogView() {
+      const userSelect = document.getElementById('logFilterUser');
+      const prevUser = userSelect.value;
+      userSelect.innerHTML = `<option value="all">كل أعضاء الغرفة</option>` +
+        state.members.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+      userSelect.value = state.members.some(m => m.id === prevUser) ? prevUser : 'all';
+
+      const subSelect = document.getElementById('logFilterSubject');
+      const prevSub = subSelect.value;
+      subSelect.innerHTML = `<option value="all">كل المواد</option>` +
+        state.subjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+      subSelect.value = state.subjects.some(s => s.id === prevSub) ? prevSub : 'all';
+
+      const filterUser = userSelect.value;
+      const filterSub = subSelect.value;
+      const searchQ = document.getElementById('logSearchInput').value.trim().toLowerCase();
+
+      let filtered = [...state.logs].sort((a, b) => b.date.localeCompare(a.date));
+      if (filterUser !== 'all') filtered = filtered.filter(l => l.userId === filterUser);
+      if (filterSub !== 'all') filtered = filtered.filter(l => l.subjectId === filterSub);
+      if (searchQ) {
+        filtered = filtered.filter(l =>
+          l.studied.toLowerCase().includes(searchQ) ||
+          l.solvedDesc.toLowerCase().includes(searchQ) ||
+          (l.note && l.note.toLowerCase().includes(searchQ))
+        );
+      }
+
+      const container = document.getElementById('dailyLogContainer');
+      container.innerHTML = '';
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-10 text-center border border-slate-200">
+            <p class="text-slate-500 text-sm font-semibold">لا توجد جلسات مسجلة حتى الآن. اضغط على "سجّل مذاكرة اليوم" للبدء!</p>
+          </div>
+        `;
+        return;
+      }
+
+      const groups = {};
+      filtered.forEach(l => {
+        if (!groups[l.date]) groups[l.date] = [];
+        groups[l.date].push(l);
+      });
+
+      Object.keys(groups).sort((a, b) => b.localeCompare(a)).forEach(dateStr => {
+        const label = dateStr === todayISO(0)
+          ? `اليوم (${dateStr})`
+          : dateStr === todayISO(-1)
+          ? `أمس (${dateStr})`
+          : new Date(dateStr + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+
+        const section = document.createElement('div');
+        section.className = 'space-y-3';
+        section.innerHTML = `<div class="text-xs font-extrabold text-slate-500 px-1">${label}</div>`;
+
+        groups[dateStr].forEach(entry => {
+          const member = state.members.find(m => m.id === entry.userId) || { name: 'عضو', color: '#4f46e5' };
+          const sub = state.subjects.find(s => s.id === entry.subjectId) || { name: 'مادة عامة', color: '#64748b' };
+
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-start justify-between gap-4';
+          card.innerHTML = `
+            <div class="space-y-2.5 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-white" style="background:${member.color}">
+                  ${escapeHtml(member.name)}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold text-white" style="background:${sub.color}">
+                  ${escapeHtml(sub.name)}
+                </span>
+                <span class="text-xs font-semibold text-slate-500 flex items-center gap-1">
+                  <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                  ${entry.minutes} دقيقة
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                  <div class="text-[11px] font-bold text-slate-500 mb-0.5">خلصنا مذاكرة إيه:</div>
+                  <div class="text-sm font-bold text-slate-900">${escapeHtml(entry.studied)}</div>
+                </div>
+                <div class="bg-emerald-50/60 rounded-xl p-3 border border-emerald-100">
+                  <div class="text-[11px] font-bold text-emerald-700 mb-0.5">إيه اللي اتحل (${entry.solvedCount} سؤال):</div>
+                  <div class="text-sm font-bold text-emerald-950">${escapeHtml(entry.solvedDesc)}</div>
+                </div>
+              </div>
+
+              ${entry.note ? `<div class="text-xs text-slate-500 italic">ملاحظة: ${escapeHtml(entry.note)}</div>` : ''}
+            </div>
+
+            <button type="button" data-del-log="${entry.id}" title="حذف السجل" class="self-end sm:self-start p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          `;
+          section.appendChild(card);
+        });
+
+        container.appendChild(section);
+      });
+
+      lucide.createIcons();
+    }
+
+    function renderComparisonFileView() {
+      const container = document.getElementById('comparisonFileContent');
+      const cols = state.members.map(member => {
+        const stats = computeUserStats(member.id);
+        const logs = state.logs.filter(l => l.userId === member.id).sort((a, b) => b.date.localeCompare(a.date));
+        const finishedItems = [];
+        state.subjects.forEach(sub => {
+          sub.topics.forEach(t => {
+            if (t.doneBy && t.doneBy[member.id]) {
+              finishedItems.push({ subject: sub.name, color: sub.color, title: t.title });
+            }
+          });
+        });
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl text-white font-extrabold flex items-center justify-center" style="background:${member.color}">${escapeHtml(member.name.charAt(0))}</div>
+                <div>
+                  <h3 class="font-extrabold text-slate-900 text-base">${escapeHtml(member.name)}</h3>
+                  <p class="text-xs text-slate-500">إنجاز ${stats.pct}% • ${stats.solvedTotal} سؤال محلول • ${(stats.totalMinutes / 60).toFixed(1).replace(/\.0$/, '')} ساعة</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-extrabold text-slate-700 mb-2">كل حاجة خلّصها (${finishedItems.length}):</h4>
+              ${finishedItems.length === 0
+                ? `<p class="text-xs text-slate-400 bg-slate-50 rounded-xl p-3">لم يتم إنهاء دروس بعد</p>`
+                : `<ul class="space-y-1.5 max-h-56 overflow-y-auto custom-scrollbar">
+                    ${finishedItems.map(item => `
+                      <li class="flex items-center gap-2 text-xs bg-emerald-50/60 border border-emerald-100 rounded-xl px-3 py-2">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span>
+                        <span class="font-bold text-slate-700">${escapeHtml(item.subject)}:</span>
+                        <span class="text-slate-900">${escapeHtml(item.title)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>`
+              }
+            </div>
+
+            <div>
+              <h4 class="text-xs font-extrabold text-slate-700 mb-2">كل حاجة حلّها وذاكرها (${logs.length} جلسة):</h4>
+              ${logs.length === 0
+                ? `<p class="text-xs text-slate-400 bg-slate-50 rounded-xl p-3">لم يتم تسجيل حلول بعد</p>`
+                : `<ul class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
+                    ${logs.map(l => {
+                      const sub = state.subjects.find(s => s.id === l.subjectId) || { name: 'عام', color: '#64748b' };
+                      return `
+                        <li class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                          <div class="flex items-center justify-between text-[11px] text-slate-500">
+                            <span class="font-bold" style="color:${sub.color}">${escapeHtml(sub.name)}</span>
+                            <span>${l.date} • ${l.solvedCount} سؤال</span>
+                          </div>
+                          <div class="font-bold text-slate-900">ذاكر: ${escapeHtml(l.studied)}</div>
+                          <div class="text-emerald-800 font-semibold">حل: ${escapeHtml(l.solvedDesc)}</div>
+                        </li>
+                      `;
+                    }).join('')}
+                  </ul>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${cols}</div>`;
+    }
+
+    function buildComparisonText() {
+      let lines = [
+        `📊 ملف المقارنة الشامل — رفيق المذاكرة (${todayISO(0)})`,
+        `====================================`
+      ];
+      state.members.forEach(m => {
+        const s = computeUserStats(m.id);
+        lines.push(`👤 ${m.name}: مخلص ${s.doneTopics}/${s.totalTopics} (${s.pct}%) | حل ${s.solvedTotal} سؤال`);
+      });
+      lines.push('');
+      state.members.forEach(m => {
+        lines.push(`--- ${m.name} ---`);
+        lines.push(`✅ الدروس المخلصة:`);
+        state.subjects.forEach(sub => {
+          sub.topics.filter(t => t.doneBy && t.doneBy[m.id]).forEach(t => {
+            lines.push(`  • [${sub.name}] ${t.title}`);
+          });
+        });
+        lines.push(`📝 اللي اتحل واتذاكر:`);
+        state.logs.filter(l => l.userId === m.id).forEach(l => {
+          const sname = (state.subjects.find(s => s.id === l.subjectId) || {}).name || 'عام';
+          lines.push(`  • (${l.date}) [${sname}] ذاكر: ${l.studied} | حل: ${l.solvedDesc} (${l.solvedCount} سؤال)`);
+        });
+        lines.push('');
+      });
+      return lines.join('\n');
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadComparisonHtml() {
+      const blocks = state.members.map(member => {
+        const stats = computeUserStats(member.id);
+        const doneList = [];
+        state.subjects.forEach(sub => {
+          sub.topics.filter(t => t.doneBy && t.doneBy[member.id]).forEach(t => {
+            doneList.push(`<li><strong>${escapeHtml(sub.name)}:</strong> ${escapeHtml(t.title)}</li>`);
+          });
+        });
+        const logRows = state.logs.filter(l => l.userId === member.id).map(l => {
+          const sname = (state.subjects.find(s => s.id === l.subjectId) || {}).name || 'عام';
+          return `<tr><td>${l.date}</td><td>${escapeHtml(sname)}</td><td>${escapeHtml(l.studied)}</td><td>${escapeHtml(l.solvedDesc)}</td><td>${l.solvedCount}</td></tr>`;
+        }).join('');
+
+        return `
+          <div class="card">
+            <h2>${escapeHtml(member.name)} (${stats.pct}% إنجاز • ${stats.solvedTotal} سؤال محلول)</h2>
+            <h3>الدروس المخلصة (${doneList.length})</h3>
+            <ul>${doneList.length ? doneList.join('') : '<li>لا يوجد</li>'}</ul>
+            <h3>سجل المذاكرة والحل</h3>
+            <table>
+              <thead><tr><th>التاريخ</th><th>المادة</th><th>ما تم مذاكرته</th><th>ما تم حله</th><th>العدد</th></tr></thead>
+              <tbody>${logRows || '<tr><td colspan="5">لا يوجد</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+      }).join('');
+
+      const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>ملف المقارنة الشامل - ${todayISO(0)}</title>
+        <style>body{font-family:Arial,sans-serif;background:#f8fafc;color:#0f172a;padding:24px;line-height:1.6}h1{color:#4f46e5}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:20px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #e2e8f0;padding:8px;text-align:right;font-size:13px}th{background:#f1f5f9}</style>
+        </head><body>
+        <h1>ملف المقارنة الشامل — رفيق المذاكرة (${todayISO(0)})</h1>
+        ${blocks}
+        </body></html>`;
+      downloadFile(`comparison_report_${todayISO(0)}.html`, html, 'text/html;charset=utf-8');
+      showToast('تم تحميل ملف المقارنة (HTML)');
+    }
+
+    function downloadComparisonCsv() {
+      const rows = [['الشخص', 'النوع', 'التاريخ', 'المادة', 'التفاصيل / الدرس', 'ما تم حله', 'عدد الأسئلة']];
+      state.members.forEach(m => {
+        state.subjects.forEach(sub => {
+          sub.topics.forEach(t => {
+            if (t.doneBy && t.doneBy[m.id]) {
+              rows.push([m.name, 'درس مخلص', '-', sub.name, t.title, '-', '0']);
+            }
+          });
+        });
+        state.logs.filter(l => l.userId === m.id).forEach(l => {
+          const sname = (state.subjects.find(s => s.id === l.subjectId) || {}).name || 'عام';
+          rows.push([m.name, 'جلسة وحل', l.date, sname, l.studied, l.solvedDesc, String(l.solvedCount || 0)]);
+        });
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadFile(`comparison_report_${todayISO(0)}.csv`, csv, 'text/csv;charset=utf-8');
+      showToast('تم تحميل جدول المقارنة (CSV)');
+    }
+
+    function populateLogModal(preselectedSubjectId = null) {
+      const userSel = document.getElementById('logUserSelect');
+      userSel.innerHTML = state.members.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
+      userSel.value = getActiveMember().id;
+
+      document.getElementById('logDateInput').value = todayISO(0);
+
+      const subSel = document.getElementById('logSubjectSelect');
+      if (state.subjects.length === 0) {
+        subSel.innerHTML = '<option value="">أضف مادة أولاً من تبويب المواد</option>';
+      } else {
+        subSel.innerHTML = state.subjects.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+        if (preselectedSubjectId && state.subjects.some(s => s.id === preselectedSubjectId)) {
+          subSel.value = preselectedSubjectId;
+        }
+      }
+      refreshLogTaskDropdown();
+    }
+
+    function refreshLogTaskDropdown() {
+      const subId = document.getElementById('logSubjectSelect').value;
+      const uid = document.getElementById('logUserSelect').value;
+      const taskSel = document.getElementById('logTaskSelect');
+      const sub = state.subjects.find(s => s.id === subId);
+
+      taskSel.innerHTML = '<option value="">— بدون ربط بمهمة محددة —</option>';
+      if (sub) {
+        sub.topics.filter(t => !(t.doneBy && t.doneBy[uid])).forEach(t => {
+          const opt = document.createElement('option');
+          opt.value = t.id;
+          opt.textContent = t.title;
+          taskSel.appendChild(opt);
+        });
+      }
+    }
+
+    function generateWhatsAppReport() {
+      const today = todayISO(0);
+      const todayLogs = state.logs.filter(l => l.date === today);
+
+      let lines = [
+        `📚 *تقرير المذاكرة اليومي (${today})*`,
+        `━━━━━━━━━━━━━━`
+      ];
+      state.members.forEach(m => {
+        const s = computeUserStats(m.id);
+        lines.push(`👤 *${m.name}*: مخلص ${s.pct}% (${s.doneTopics}/${s.totalTopics} درس) | متبقي ${s.remainingTopics}`);
+      });
+      lines.push('', `✅ *إنجاز النهاردة:*`);
+
+      if (todayLogs.length === 0) {
+        lines.push('لم يتم تسجيل جلسات لليوم بعد.');
+      } else {
+        todayLogs.forEach(l => {
+          const uname = (state.members.find(m => m.id === l.userId) || {}).name || '';
+          const sname = (state.subjects.find(s => s.id === l.subjectId) || {}).name || '';
+          lines.push(`• *${uname}* (${sname}): ذاكر "${l.studied}" — حل "${l.solvedDesc}" (${l.solvedCount} سؤال)`);
+        });
+      }
+      return lines.join('\n');
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderAll() {
+      if (!currentSession) return;
+      renderHeaderAndBanner();
+      if (currentTab === 'dashboard') renderDashboard();
+      if (currentTab === 'subjects') renderSubjectsView();
+      if (currentTab === 'daily') renderDailyLogView();
+      if (currentTab === 'comparison') renderComparisonFileView();
+      lucide.createIcons();
+    }
+
+    // FIREBASE CLOUD SYNC
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBx1fYkEmSMjxkVp01gdwZZ0c2TVQ1HFAY",
+      authDomain: "rafiq-mozakra-2027.firebaseapp.com",
+      projectId: "rafiq-mozakra-2027",
+      storageBucket: "rafiq-mozakra-2027.firebasestorage.app",
+      messagingSenderId: "37550315162",
+      appId: "1:37550315162:web:1a623099e494c6ef26f123",
+      measurementId: "G-KLDS6NEQLW"
+    };
+
+    function getStoredFirebaseConfig() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(FB_CONFIG_KEY) || 'null');
+        return stored || EMBEDDED_FIREBASE_CONFIG;
+      } catch (e) { return EMBEDDED_FIREBASE_CONFIG; }
+    }
+
+    function initFirebaseIfConfigured() {
+      const cfg = getStoredFirebaseConfig();
+      if (!cfg || !cfg.apiKey || !cfg.projectId || typeof firebase === 'undefined') {
+        updateCloudUI(false);
+        return false;
+      }
+      try {
+        fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+        fbDb = firebase.firestore();
+        updateCloudUI(true);
+        return true;
+      } catch (err) {
+        updateCloudUI(false);
+        return false;
+      }
+    }
+
+    function updateCloudUI(connected) {
+      const dot = document.getElementById('cloudDot');
+      const badgeText = document.getElementById('roomBadgeText');
+      const roomDisp = document.getElementById('currentRoomCodeDisplay');
+      if (dot) dot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-slate-400';
+      if (badgeText) badgeText.textContent = currentRoomCode ? `غرفة: ${currentRoomCode}` : (connected ? 'متصل أونلاين' : 'الغرفة / أونلاين');
+      if (roomDisp) roomDisp.textContent = currentRoomCode || 'لم تدخل غرفة بعد';
+    }
+
+    function subscribeToRoom(code) {
+      if (!fbDb || !code) return;
+      currentRoomCode = code.trim().toUpperCase();
+      try { localStorage.setItem(ROOM_KEY, currentRoomCode); } catch (e) {}
+      updateCloudUI(true);
+      if (roomUnsub) roomUnsub();
+      roomUnsub = fbDb.collection('study_rooms').doc(currentRoomCode).onSnapshot(doc => {
+        if (doc.exists) {
+          const remote = doc.data();
+          if (remote && remote.state) {
+            const prevCount = (remote.state.members || []).length;
+            isApplyingRemote = true;
+            state = remote.state;
+            ensureMemberInState(currentSession);
+            try { localStorage.setItem(stateKeyFor(currentSession ? currentSession.email : 'room'), JSON.stringify(state)); } catch (e) {}
+            renderAll();
+            isApplyingRemote = false;
+            if ((state.members || []).length > prevCount) {
+              saveState();
+            }
+          }
+        } else {
+          saveState();
+        }
+      });
+    }
+
+    // AUTH LISTENERS
+    document.getElementById('authTabLogin').addEventListener('click', () => {
+      document.getElementById('loginForm').classList.remove('hidden');
+      document.getElementById('signupForm').classList.add('hidden');
+      document.getElementById('authTabLogin').className = 'py-2 rounded-lg text-sm font-bold bg-white text-indigo-700 shadow-sm transition-all';
+      document.getElementById('authTabSignup').className = 'py-2 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 transition-all';
+    });
+
+    document.getElementById('authTabSignup').addEventListener('click', () => {
+      document.getElementById('signupForm').classList.remove('hidden');
+      document.getElementById('loginForm').classList.add('hidden');
+      document.getElementById('authTabSignup').className = 'py-2 rounded-lg text-sm font-bold bg-white text-indigo-700 shadow-sm transition-all';
+      document.getElementById('authTabLogin').className = 'py-2 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 transition-all';
+    });
+
+    document.getElementById('signupForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim().toLowerCase();
+      const password = document.getElementById('signupPassword').value;
+      const errEl = document.getElementById('signupError');
+
+      const accounts = loadAccounts();
+      if (accounts.some(a => a.email === email)) {
+        errEl.textContent = 'هذا البريد مسجل بالفعل، استخدم تسجيل الدخول.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      accounts.push({ name, email, password });
+      saveAccounts(accounts);
+      enterApp({ name, email });
+      showToast('تم إنشاء الحساب بنجاح!');
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginError');
+
+      const accounts = loadAccounts();
+      const found = accounts.find(a => a.email === email && a.password === password);
+      if (!found) {
+        errEl.textContent = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      enterApp({ name: found.name, email: found.email });
+      showToast('أهلاً بك من جديد!');
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', logoutApp);
+
+    // POST-LOGIN MODE CHOICE
+    document.getElementById('chooseRoomCardBtn').addEventListener('click', () => {
+      document.getElementById('modeRoomOptions').classList.remove('hidden');
+    });
+
+    document.getElementById('chooseSoloCardBtn').addEventListener('click', () => {
+      if (!currentSession) return;
+      saveModePref(currentSession.email, 'solo', '');
+      showMainShell();
+      showToast('تم تفعيل وضع المذاكرة الفردية!');
+    });
+
+    let pendingCreatedCode = '';
+    document.getElementById('modeCreateRoomBtn').addEventListener('click', () => {
+      pendingCreatedCode = 'STUDY-' + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('modeCreatedCode').textContent = pendingCreatedCode;
+      document.getElementById('modeCreatedBox').classList.remove('hidden');
+      copyTextToClipboard(pendingCreatedCode, `تم توليد ونسخ كود الغرفة: ${pendingCreatedCode}`);
+    });
+
+    document.getElementById('modeEnterCreatedBtn').addEventListener('click', () => {
+      if (!currentSession || !pendingCreatedCode) return;
+      currentRoomCode = pendingCreatedCode;
+      saveModePref(currentSession.email, 'room', pendingCreatedCode);
+      if (fbDb) subscribeToRoom(pendingCreatedCode);
+      showMainShell();
+      showToast(`تم دخول غرفة ${pendingCreatedCode}`);
+    });
+
+    document.getElementById('modeJoinRoomBtn').addEventListener('click', () => {
+      if (!currentSession) return;
+      const code = document.getElementById('modeJoinCodeInput').value.trim().toUpperCase();
+      if (!code) {
+        showToast('اكتب كود الغرفة أولاً');
+        return;
+      }
+      currentRoomCode = code;
+      saveModePref(currentSession.email, 'room', code);
+      if (fbDb) subscribeToRoom(code);
+      showMainShell();
+      showToast(`تم الانضمام لغرفة ${code}`);
+    });
+
+    // APP LISTENERS
+    document.getElementById('memberSwitcherSelect').addEventListener('change', e => {
+      state.activeUser = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('openAddMemberModalBtn').addEventListener('click', () => openModal('addMemberModal'));
+
+    document.getElementById('addMemberForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('newMemberNameInput').value.trim();
+      if (!name) return;
+      const id = 'm_' + Date.now();
+      const color = MEMBER_COLORS[state.members.length % MEMBER_COLORS.length];
+      state.members.push({ id, name, email: '', color });
+      saveState();
+      closeModal('addMemberModal');
+      document.getElementById('addMemberForm').reset();
+      showToast(`تمت إضافة ${name} للغرفة`);
+      renderAll();
+    });
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('goToSubjectsBtn').addEventListener('click', () => switchTab('subjects'));
+    document.getElementById('onboardingAddSubBtn').addEventListener('click', () => openModal('subjectModal'));
+    document.getElementById('soloCreateRoomBtn').addEventListener('click', () => {
+      document.getElementById('roomCodeInput').value = currentRoomCode;
+      openModal('cloudModal');
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+
+    document.getElementById('openLogModalBtn').addEventListener('click', () => {
+      if (state.subjects.length === 0) {
+        showToast('أضف مادة أولاً عشان تسجل عليها!');
+        switchTab('subjects');
+        openModal('subjectModal');
+        return;
+      }
+      populateLogModal();
+      openModal('logModal');
+    });
+
+    document.getElementById('openLogModalFromTabBtn').addEventListener('click', () => {
+      if (state.subjects.length === 0) {
+        showToast('أضف مادة أولاً عشان تسجل عليها!');
+        switchTab('subjects');
+        openModal('subjectModal');
+        return;
+      }
+      populateLogModal();
+      openModal('logModal');
+    });
+
+    document.getElementById('logSubjectSelect').addEventListener('change', refreshLogTaskDropdown);
+    document.getElementById('logUserSelect').addEventListener('change', refreshLogTaskDropdown);
+
+    document.getElementById('logForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const userId = document.getElementById('logUserSelect').value;
+      const date = document.getElementById('logDateInput').value;
+      const subjectId = document.getElementById('logSubjectSelect').value;
+      const taskId = document.getElementById('logTaskSelect').value;
+      const studied = document.getElementById('logStudiedInput').value.trim();
+      const solvedDesc = document.getElementById('logSolvedDescInput').value.trim();
+      const solvedCount = Number(document.getElementById('logSolvedCountInput').value) || 0;
+      const minutes = Number(document.getElementById('logMinutesInput').value) || 30;
+      const note = document.getElementById('logNoteInput').value.trim();
+
+      state.logs.unshift({
+        id: 'log_' + Date.now(),
+        userId,
+        date,
+        subjectId,
+        studied,
+        solvedDesc,
+        solvedCount,
+        minutes,
+        note
+      });
+
+      if (taskId) {
+        const sub = state.subjects.find(s => s.id === subjectId);
+        if (sub) {
+          const topic = sub.topics.find(t => t.id === taskId);
+          if (topic) {
+            if (!topic.doneBy) topic.doneBy = {};
+            topic.doneBy[userId] = true;
+          }
+        }
+      }
+
+      saveState();
+      closeModal('logModal');
+      document.getElementById('logForm').reset();
+      showToast('تم تسجيل مذاكرة وحل اليوم بنجاح!');
+      renderAll();
+    });
+
+    document.getElementById('subjectsFilterSelect').addEventListener('change', renderSubjectsView);
+
+    document.getElementById('subjectsGrid').addEventListener('change', e => {
+      const toggleAttr = e.target.getAttribute('data-toggle-topic');
+      if (toggleAttr) {
+        const [subId, topicId] = toggleAttr.split('|');
+        const sub = state.subjects.find(s => s.id === subId);
+        if (sub) {
+          const t = sub.topics.find(x => x.id === topicId);
+          if (t) {
+            if (!t.doneBy) t.doneBy = {};
+            t.doneBy[getActiveMember().id] = e.target.checked;
+            saveState();
+            renderSubjectsView();
+            renderHeaderAndBanner();
+          }
+        }
+      }
+    });
+
+    document.getElementById('subjectsGrid').addEventListener('click', e => {
+      const quickBtn = e.target.closest('[data-quick-log]');
+      if (quickBtn) {
+        populateLogModal(quickBtn.getAttribute('data-quick-log'));
+        openModal('logModal');
+        return;
+      }
+      const delSubBtn = e.target.closest('[data-del-subject]');
+      if (delSubBtn) {
+        const sid = delSubBtn.getAttribute('data-del-subject');
+        state.subjects = state.subjects.filter(s => s.id !== sid);
+        saveState();
+        showToast('تم حذف المادة');
+        renderAll();
+        return;
+      }
+      const delTopicBtn = e.target.closest('[data-del-topic]');
+      if (delTopicBtn) {
+        const [subId, topicId] = delTopicBtn.getAttribute('data-del-topic').split('|');
+        const sub = state.subjects.find(s => s.id === subId);
+        if (sub) {
+          sub.topics = sub.topics.filter(t => t.id !== topicId);
+          saveState();
+          renderAll();
+        }
+      }
+    });
+
+    document.getElementById('subjectsGrid').addEventListener('submit', e => {
+      const form = e.target.closest('[data-add-topic-form]');
+      if (form) {
+        e.preventDefault();
+        const subId = form.getAttribute('data-add-topic-form');
+        const input = form.querySelector('input');
+        const title = input.value.trim();
+        if (!title) return;
+        const sub = state.subjects.find(s => s.id === subId);
+        if (sub) {
+          sub.topics.push({
+            id: 't_' + Date.now(),
+            title,
+            doneBy: {}
+          });
+          saveState();
+          showToast('تمت إضافة المهمة');
+          renderAll();
+        }
+      }
+    });
+
+    document.getElementById('openAddSubjectBtn').addEventListener('click', () => openModal('subjectModal'));
+    document.getElementById('colorPickerRow').addEventListener('click', e => {
+      const btn = e.target.closest('.color-opt');
+      if (!btn) return;
+      document.querySelectorAll('.color-opt').forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-indigo-600'));
+      btn.classList.add('ring-2', 'ring-offset-2', 'ring-indigo-600');
+      document.getElementById('newSubjectColor').value = btn.dataset.color;
+    });
+
+    document.getElementById('subjectForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('newSubjectName').value.trim();
+      const color = document.getElementById('newSubjectColor').value;
+      const lines = document.getElementById('newSubjectTopics').value
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const topics = lines.map((title, idx) => ({
+        id: 't_' + Date.now() + '_' + idx,
+        title,
+        doneBy: {}
+      }));
+
+      state.subjects.push({
+        id: 'sub_' + Date.now(),
+        name,
+        color,
+        topics
+      });
+
+      saveState();
+      closeModal('subjectModal');
+      document.getElementById('subjectForm').reset();
+      showToast('تمت إضافة المادة بنجاح');
+      renderAll();
+    });
+
+    document.getElementById('logFilterUser').addEventListener('change', renderDailyLogView);
+    document.getElementById('logFilterSubject').addEventListener('change', renderDailyLogView);
+    document.getElementById('logSearchInput').addEventListener('input', renderDailyLogView);
+
+    document.getElementById('dailyLogContainer').addEventListener('click', e => {
+      const delBtn = e.target.closest('[data-del-log]');
+      if (delBtn) {
+        const lid = delBtn.getAttribute('data-del-log');
+        state.logs = state.logs.filter(l => l.id !== lid);
+        saveState();
+        showToast('تم حذف السجل');
+        renderAll();
+      }
+    });
+
+    document.getElementById('openSyncModalBtn').addEventListener('click', () => {
+      document.getElementById('waReportPreview').value = generateWhatsAppReport();
+      openModal('syncModal');
+    });
+
+    document.getElementById('copyWaReportBtn').addEventListener('click', () => {
+      copyTextToClipboard(document.getElementById('waReportPreview').value, 'تم نسخ تقرير الواتساب!');
+    });
+
+    document.getElementById('exportSyncBtn').addEventListener('click', () => {
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+      copyTextToClipboard(encoded, 'تم نسخ كود المزامنة! ابعته لأصحابك');
+    });
+
+    document.getElementById('importSyncBtn').addEventListener('click', () => {
+      const raw = document.getElementById('importSyncInput').value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        if (parsed && Array.isArray(parsed.members) && parsed.subjects && parsed.logs) {
+          state = parsed;
+          ensureMemberInState(currentSession);
+          saveState();
+          closeModal('syncModal');
+          document.getElementById('importSyncInput').value = '';
+          showToast('تم استيراد ومزامنة البيانات بنجاح!');
+          renderAll();
+        } else {
+          showToast('الكود غير صالح');
+        }
+      } catch (err) {
+        showToast('تأكد من صحة كود المزامنة');
+      }
+    });
+
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      state = createBlankState(currentSession ? currentSession.name : 'أنا', currentSession ? currentSession.email : 'me@local');
+      saveState();
+      closeModal('syncModal');
+      showToast('تم تصفير البيانات بنجاح');
+      renderAll();
+    });
+
+    document.getElementById('openCloudSetupFromHeaderBtn').addEventListener('click', () => {
+      const cfg = getStoredFirebaseConfig();
+      if (cfg) document.getElementById('firebaseConfigInput').value = JSON.stringify(cfg, null, 2);
+      document.getElementById('roomCodeInput').value = currentRoomCode;
+      openModal('cloudModal');
+    });
+
+    document.getElementById('saveFirebaseConfigBtn').addEventListener('click', () => {
+      const raw = document.getElementById('firebaseConfigInput').value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) {
+          showToast('تأكد من وجود apiKey و projectId');
+          return;
+        }
+        try { localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(parsed)); } catch (e) {}
+        if (initFirebaseIfConfigured()) {
+          showToast('تم تفعيل المزامنة الأونلاين بنجاح!');
+          if (currentRoomCode) subscribeToRoom(currentRoomCode);
+          closeModal('cloudModal');
+        } else {
+          showToast('تعذر الاتصال، راجع البيانات');
+        }
+      } catch (e) {
+        showToast('صيغة JSON غير صحيحة');
+      }
+    });
+
+    document.getElementById('clearFirebaseConfigBtn').addEventListener('click', () => {
+      try { localStorage.removeItem(FB_CONFIG_KEY); } catch (e) {}
+      try { localStorage.removeItem(ROOM_KEY); } catch (e) {}
+      currentRoomCode = '';
+      if (roomUnsub) roomUnsub();
+      fbDb = null;
+      updateCloudUI(false);
+      showToast('تم فصل الاتصال السحابي');
+    });
+
+    document.getElementById('joinRoomBtn').addEventListener('click', () => {
+      const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+      if (!code) {
+        showToast('اكتب كود الغرفة أولاً');
+        return;
+      }
+      currentRoomCode = code;
+      if (currentSession) saveModePref(currentSession.email, 'room', code);
+      if (fbDb) subscribeToRoom(code);
+      updateCloudUI(!!fbDb);
+      renderAll();
+      showToast(`تم الانضمام لغرفة ${code}`);
+      closeModal('cloudModal');
+    });
+
+    document.getElementById('createRoomBtn').addEventListener('click', () => {
+      const code = 'STUDY-' + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('roomCodeInput').value = code;
+      currentRoomCode = code;
+      if (currentSession) saveModePref(currentSession.email, 'room', code);
+      if (fbDb) subscribeToRoom(code);
+      updateCloudUI(!!fbDb);
+      renderAll();
+      copyTextToClipboard(code, `تم إنشاء ونسخ كود الغرفة: ${code}`);
+    });
+
+    document.getElementById('downloadHtmlReportBtn').addEventListener('click', downloadComparisonHtml);
+    document.getElementById('downloadCsvReportBtn').addEventListener('click', downloadComparisonCsv);
+    document.getElementById('copyFullCompBtn').addEventListener('click', () => {
+      copyTextToClipboard(buildComparisonText(), 'تم نسخ ملخص المقارنة الشامل!');
+    });
+
+    initFirebaseIfConfigured();
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (currentSession) {
+        enterApp(currentSession);
+      } else {
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('modeChoiceScreen').classList.add('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+        lucide.createIcons();
+      }
+    });
+  </script>
+</body>
+</html>
